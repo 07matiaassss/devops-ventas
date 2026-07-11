@@ -13,6 +13,15 @@ jobs:
       - name: Descargar código
         uses: actions/checkout@v4
 
+      - name: Configurar JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Ejecutar tests
+        run: ./mvnw test
+
       - name: Login Docker Hub
         uses: docker/login-action@v3
         with:
