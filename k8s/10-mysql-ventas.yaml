@@ -28,12 +28,9 @@ spec:
             exec: { command: ["mysqladmin", "ping", "-h", "localhost"] }
             initialDelaySeconds: 20
             periodSeconds: 10
-  volumeClaimTemplates:
-    - metadata: { name: data }
-      spec:
-        accessModes: ["ReadWriteOnce"]
-        storageClassName: auto-ebs-sc
-        resources: { requests: { storage: 5Gi } }
+      volumes:
+        - name: data
+          emptyDir: {}
 ---
 apiVersion: v1
 kind: Service
@@ -41,6 +38,6 @@ metadata:
   name: mysql-ventas
   namespace: innovatech
 spec:
-  clusterIP: None   # headless, para el StatefulSet
+  clusterIP: None
   selector: { app: mysql-ventas }
   ports: [{ port: 3306, targetPort: 3306 }]
