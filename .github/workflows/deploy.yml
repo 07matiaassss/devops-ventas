@@ -20,7 +20,9 @@ jobs:
           java-version: "17"
 
       - name: Ejecutar tests
-        run: ./mvnw test
+        run: |
+          chmod +x mvnw
+          ./mvnw test
 
       - name: Login Docker Hub
         uses: docker/login-action@v3
