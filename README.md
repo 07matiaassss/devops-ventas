@@ -36,12 +36,12 @@ Network Load Balancer (Service type=LoadBalancer)
 Deployment back-ventas (2-6 réplicas, HPA por CPU/memoria)
    |
    v
-Service ClusterIP mysql-ventas -> StatefulSet mysql-ventas (PVC 5Gi)
+Service ClusterIP mysql-ventas -> StatefulSet mysql-ventas (emptyDir efimero)
 ```
 
 Los nodos del cluster (t3.small, min 2 / max 4) viven en subredes privadas
 de la VPC; solo el Network Load Balancer queda expuesto a Internet. Todo el
-detalle de la definición del cluster está en `infra/eksctl-cluster.yaml`
+detalle de la definición del cluster está en `infra/README.md`
 (carpeta compartida del proyecto) y los manifiestos de este servicio en
 `k8s/`.
 
@@ -60,8 +60,10 @@ detalle de la definición del cluster está en `infra/eksctl-cluster.yaml`
   (anotado para provisionar un NLB de AWS), que reparte el tráfico entre
   todas las réplicas activas del Deployment usando round-robin a nivel de
   conexión.
-- **Logs y métricas**: logs de aplicación vía `kubectl logs` o CloudWatch
-  Logs (cluster logging habilitado en `eksctl-cluster.yaml`); métricas de
-  CPU/memoria vía `kubectl top pods -n innovatech` o CloudWatch Container
-  Insights — son la misma fuente de datos que usa el HPA para decidir si
-  escala.
+- **Logs y métricas**: logs de aplicación vía `kubectl logs` o CloudWatch Logs
+  (cluster logging del control plane habilitado vía `aws eks update-cluster-config`);
+  métricas de CPU/memoria vía `kubectl top pods -n innovatech` (metrics-server) —
+  es la misma fuente de datos que usa el HPA para decidir si escala. Se intento
+  ademas habilitar CloudWatch Container Insights para metricas de contenedores,
+  pero quedo bloqueado por una restriccion de IAM/SCP propia del AWS Academy
+  Learner Lab (detalle en la seccion 8.4 del informe).
