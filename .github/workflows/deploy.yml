@@ -3,7 +3,7 @@ name: CI/CD Back Ventas -> EKS
 on:
   push:
     branches:
-      - deploy   # ⚠️ Revisar con el enunciado oficial si debe ser "Deploy" (mayúscula)
+      - deploy 
 
 jobs:
   build-push-deploy:
