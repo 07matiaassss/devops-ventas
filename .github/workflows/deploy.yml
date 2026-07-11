@@ -1,0 +1,76 @@
+name: CI/CD Back Ventas -> EKS
+
+on:
+  push:
+    branches:
+      - deploy   # ⚠️ Revisar con el enunciado oficial si debe ser "Deploy" (mayúscula)
+
+jobs:
+  build-push-deploy:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Descargar código
+        uses: actions/checkout@v4
+
+      - name: Login Docker Hub
+        uses: docker/login-action@v3
+        with:
+          username: ${{ secrets.DOCKER_USERNAME }}
+          password: ${{ secrets.DOCKER_TOKEN }}
+
+      - name: Build imagen back-ventas
+        run: |
+          docker build \
+            -t ${{ secrets.DOCKER_USERNAME }}/back-ventas:${{ github.sha }} \
+            -t ${{ secrets.DOCKER_USERNAME }}/back-ventas:latest \
+            -f dockerfile .
+
+      - name: Push imagen back-ventas
+        run: |
+          docker push ${{ secrets.DOCKER_USERNAME }}/back-ventas:${{ github.sha }}
+          docker push ${{ secrets.DOCKER_USERNAME }}/back-ventas:latest
+
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-session-token: ${{ secrets.AWS_SESSION_TOKEN }}
+          aws-region: ${{ secrets.AWS_REGION }}
+
+      - name: Update kubeconfig
+        run: aws eks update-kubeconfig --name ${{ secrets.CLUSTER_NAME }} --region ${{ secrets.AWS_REGION }}
+
+      - name: Crear/actualizar namespace
+        run: kubectl apply -f k8s/00-namespace.yaml
+
+      - name: Crear/actualizar secret de BD (sin exponer valores en el repo)
+        run: |
+          kubectl create secret generic ventas-db-secret \
+            --namespace innovatech \
+            --from-literal=MYSQL_DATABASE=${{ secrets.DB_NAME }} \
+            --from-literal=MYSQL_USER=${{ secrets.DB_USERNAME }} \
+            --from-literal=MYSQL_PASSWORD=${{ secrets.DB_PASSWORD }} \
+            --from-literal=MYSQL_ROOT_PASSWORD=${{ secrets.DB_ROOT_PASSWORD }} \
+            --from-literal=DB_ENDPOINT=mysql-ventas \
+            --from-literal=DB_PORT=3306 \
+            --from-literal=DB_NAME=${{ secrets.DB_NAME }} \
+            --from-literal=DB_USERNAME=${{ secrets.DB_USERNAME }} \
+            --from-literal=DB_PASSWORD=${{ secrets.DB_PASSWORD }} \
+            --dry-run=client -o yaml | kubectl apply -f -
+
+      - name: Aplicar manifiestos (BD, Deployment, Service, HPA)
+        run: |
+          kubectl apply -f k8s/10-mysql-ventas.yaml
+          kubectl apply -f k8s/20-back-ventas.yaml
+
+      - name: Actualizar imagen del Deployment (rolling update)
+        run: |
+          kubectl set image deployment/back-ventas \
+            back-ventas=${{ secrets.DOCKER_USERNAME }}/back-ventas:${{ github.sha }} \
+            -n innovatech
+          kubectl rollout status deployment/back-ventas -n innovatech --timeout=180s
+
+      - name: Mostrar endpoint público (NLB)
+        run: kubectl get svc back-ventas -n innovatech
